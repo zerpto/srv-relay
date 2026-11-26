@@ -1,0 +1,20 @@
+# Each project (service/, federation/) has its own .gitignore; this guards the root.
+
+# Local environment; commit `.env.example` only.
+.env
+.env.*
+!.env.example
+
+# Build output and dependencies
+target/
+node_modules/
+.next/
+dist/
+dist-standalone/
+federation/public/mf/
+*.tsbuildinfo
+
+# Local files and editor noise
+service/storage/
+*.log
+.DS_Store

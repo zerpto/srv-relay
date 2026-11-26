@@ -1,0 +1,5 @@
+{
+  "key": "relay",
+  "route": "/relay",
+  "port": 3003
+}

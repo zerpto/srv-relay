@@ -1,0 +1,11 @@
+node_modules/
+.next/
+# Rsbuild output (the federated UI), served by Next.js.
+public/mf/
+dist-standalone/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
