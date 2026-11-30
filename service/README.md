@@ -96,9 +96,9 @@ Who calls or listens to this service, and what they need from it.
 | --- | --- | --- | --- |
 | IAM | Queue job (Redis, queue `relay`, `RelayWorker`) | Confirmation, reset-password, phone-code and invitation messages (`auth.*` templates) | Email is delivered when IAM has `RELAY_ENABLED=true`; phone codes fail (no SMS or WhatsApp provider yet) |
 | Billing | Queue job (Redis, queue `relay`, `RelayWorker`) | Billing reminders (template `billing.notice`, name not agreed yet) | Billing side is stubbed: no recipients yet |
-| Billing | gRPC (`zerpto.relay.v1` `PaymentGatewayService.CreatePaymentPage`, `CreateRefund`, port `5003`) | Payment pages and refunds | Served here; billing does not call it yet |
-| Billing | Events `zerpto.relay.payment-page.updated`, `zerpto.relay.refund.updated` | How a payment or refund ended | Published here; billing does not consume them yet |
-| Xendit (external) | HTTPS webhook, `POST /v1/relay/xendit` | Reports on payment pages and refunds, verified by `X-CALLBACK-TOKEN` | Built; point Xendit here once billing uses relay |
+| Billing | gRPC (`zerpto.relay.v1` `PaymentGatewayService.CreatePaymentPage`, `CreateRefund`, port `5003`) | Payment pages and refunds | Served here; billing calls it |
+| Billing | Events `zerpto.relay.payment-page.updated`, `zerpto.relay.refund.updated` | How a payment or refund ended | Published here; billing consumes them |
+| Xendit (external) | HTTPS webhook, `POST /v1/relay/xendit` | Reports on payment pages and refunds, verified by `X-CALLBACK-TOKEN` | Built; Xendit's callback URL points here |
 
 ### Services this service depends on
 

@@ -3,92 +3,166 @@ use sea_orm_migration::prelude::*;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
+/// How far a request to Xendit has got.
+const STATES: [&str; 3] = ["requested", "accepted", "refused"];
+
 /// Payment pages and refunds relay asked Xendit for, and the callbacks Xendit
 /// sent. No card data is stored.
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        let db = m.get_connection();
-        db.execute_unprepared(
-            "CREATE TABLE payment_pages (
-                created_at timestamptz NOT NULL DEFAULT now(),
-                updated_at timestamptz NOT NULL DEFAULT now(),
-                id uuid PRIMARY KEY,
-                tenant_id uuid NOT NULL,
-                requesting_service varchar NOT NULL,
-                reference uuid NOT NULL,
-                amount numeric(19,2) NOT NULL,
-                currency varchar NOT NULL,
-                description varchar NOT NULL,
-                payer_email varchar NULL,
-                success_url varchar NOT NULL,
-                cancel_url varchar NOT NULL,
-                lifetime_seconds bigint NOT NULL,
-                state varchar NOT NULL CHECK (state IN ('requested', 'accepted', 'refused')),
-                attempted_at timestamptz NULL,
-                locked_until timestamptz NULL,
-                gateway_payment_id varchar NULL,
-                payment_url varchar NULL,
-                expires_at timestamptz NULL,
-                status varchar NOT NULL CHECK (status IN ('pending', 'paid', 'expired', 'failed')),
-                method varchar NULL,
-                channel varchar NULL,
-                paid_at timestamptz NULL,
-                UNIQUE (requesting_service, reference)
-            )",
+        m.create_table(payment_pages()).await?;
+        // One row per caller and reference: the key of `zerpto.relay.v1`.
+        m.create_index(
+            Index::create()
+                .name("idx_payment_pages_key")
+                .table("payment_pages")
+                .col("requesting_service")
+                .col("reference")
+                .unique()
+                .to_owned(),
         )
         .await?;
-        db.execute_unprepared(
-            "CREATE INDEX idx_payment_pages_gateway ON payment_pages (gateway_payment_id)",
+        m.create_index(
+            Index::create()
+                .name("idx_payment_pages_gateway")
+                .table("payment_pages")
+                .col("gateway_payment_id")
+                .to_owned(),
         )
         .await?;
-        db.execute_unprepared(
-            "CREATE TABLE refunds (
-                created_at timestamptz NOT NULL DEFAULT now(),
-                updated_at timestamptz NOT NULL DEFAULT now(),
-                id uuid PRIMARY KEY,
-                tenant_id uuid NOT NULL,
-                requesting_service varchar NOT NULL,
-                reference uuid NOT NULL,
-                gateway_payment_id varchar NOT NULL,
-                amount numeric(19,2) NOT NULL,
-                currency varchar NOT NULL,
-                reason varchar NOT NULL,
-                state varchar NOT NULL CHECK (state IN ('requested', 'accepted', 'refused')),
-                attempted_at timestamptz NULL,
-                locked_until timestamptz NULL,
-                gateway_refund_id varchar NULL,
-                accepted_status varchar NULL CHECK (accepted_status IN ('pending', 'succeeded')),
-                status varchar NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed')),
-                completed_at timestamptz NULL,
-                UNIQUE (requesting_service, reference)
-            )",
+
+        m.create_table(refunds()).await?;
+        m.create_index(
+            Index::create()
+                .name("idx_refunds_key")
+                .table("refunds")
+                .col("requesting_service")
+                .col("reference")
+                .unique()
+                .to_owned(),
         )
         .await?;
-        db.execute_unprepared(
-            "CREATE TABLE xendit_callbacks (
-                created_at timestamptz NOT NULL DEFAULT now(),
-                updated_at timestamptz NOT NULL DEFAULT now(),
-                id uuid PRIMARY KEY,
-                payload jsonb NOT NULL,
-                processed_at timestamptz NULL
-            )",
+
+        m.create_table(xendit_callbacks()).await?;
+        // Only the callbacks still waiting to be applied.
+        m.create_index(
+            Index::create()
+                .name("idx_xendit_callbacks_pending")
+                .table("xendit_callbacks")
+                .col("id")
+                .and_where(Expr::col("processed_at").is_null())
+                .to_owned(),
         )
-        .await?;
-        db.execute_unprepared(
-            "CREATE INDEX idx_xendit_callbacks_pending ON xendit_callbacks (id)
-             WHERE processed_at IS NULL",
-        )
-        .await?;
-        Ok(())
+        .await
     }
 
     async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        let db = m.get_connection();
         for table in ["xendit_callbacks", "refunds", "payment_pages"] {
-            db.execute_unprepared(&format!("DROP TABLE IF EXISTS {table}"))
-                .await?;
+            m.drop_table(Table::drop().table(table).to_owned()).await?;
         }
         Ok(())
     }
+}
+
+/// `created_at` or `updated_at`.
+fn timestamp(name: &'static str) -> ColumnDef {
+    ColumnDef::new(name)
+        .timestamp_with_time_zone()
+        .not_null()
+        .default(Expr::current_timestamp())
+        .to_owned()
+}
+
+fn payment_pages() -> TableCreateStatement {
+    Table::create()
+        .table("payment_pages")
+        .if_not_exists()
+        .col(timestamp("created_at"))
+        .col(timestamp("updated_at"))
+        .col(ColumnDef::new("id").uuid().not_null().primary_key())
+        .col(ColumnDef::new("tenant_id").uuid().not_null())
+        .col(ColumnDef::new("requesting_service").string().not_null())
+        .col(ColumnDef::new("reference").uuid().not_null())
+        .col(ColumnDef::new("amount").decimal_len(19, 2).not_null())
+        .col(ColumnDef::new("currency").string().not_null())
+        .col(ColumnDef::new("description").string().not_null())
+        .col(ColumnDef::new("payer_email").string().null())
+        .col(ColumnDef::new("success_url").string().not_null())
+        .col(ColumnDef::new("cancel_url").string().not_null())
+        .col(ColumnDef::new("lifetime_seconds").big_integer().not_null())
+        .col(
+            ColumnDef::new("state")
+                .string()
+                .not_null()
+                .check(Expr::col("state").is_in(STATES)),
+        )
+        .col(ColumnDef::new("attempted_at").timestamp_with_time_zone().null())
+        .col(ColumnDef::new("locked_until").timestamp_with_time_zone().null())
+        .col(ColumnDef::new("gateway_payment_id").string().null())
+        .col(ColumnDef::new("payment_url").string().null())
+        .col(ColumnDef::new("expires_at").timestamp_with_time_zone().null())
+        // Whether the money arrived.
+        .col(
+            ColumnDef::new("status")
+                .string()
+                .not_null()
+                .check(Expr::col("status").is_in(["pending", "paid", "expired", "failed"])),
+        )
+        .col(ColumnDef::new("method").string().null())
+        .col(ColumnDef::new("channel").string().null())
+        .col(ColumnDef::new("paid_at").timestamp_with_time_zone().null())
+        .to_owned()
+}
+
+fn refunds() -> TableCreateStatement {
+    Table::create()
+        .table("refunds")
+        .if_not_exists()
+        .col(timestamp("created_at"))
+        .col(timestamp("updated_at"))
+        .col(ColumnDef::new("id").uuid().not_null().primary_key())
+        .col(ColumnDef::new("tenant_id").uuid().not_null())
+        .col(ColumnDef::new("requesting_service").string().not_null())
+        .col(ColumnDef::new("reference").uuid().not_null())
+        .col(ColumnDef::new("gateway_payment_id").string().not_null())
+        .col(ColumnDef::new("amount").decimal_len(19, 2).not_null())
+        .col(ColumnDef::new("currency").string().not_null())
+        .col(ColumnDef::new("reason").string().not_null())
+        .col(
+            ColumnDef::new("state")
+                .string()
+                .not_null()
+                .check(Expr::col("state").is_in(STATES)),
+        )
+        .col(ColumnDef::new("attempted_at").timestamp_with_time_zone().null())
+        .col(ColumnDef::new("locked_until").timestamp_with_time_zone().null())
+        .col(ColumnDef::new("gateway_refund_id").string().null())
+        // What the first answer said, repeated to repeated requests.
+        .col(
+            ColumnDef::new("accepted_status")
+                .string()
+                .null()
+                .check(Expr::col("accepted_status").is_in(["pending", "succeeded"])),
+        )
+        .col(
+            ColumnDef::new("status")
+                .string()
+                .not_null()
+                .check(Expr::col("status").is_in(["pending", "succeeded", "failed"])),
+        )
+        .col(ColumnDef::new("completed_at").timestamp_with_time_zone().null())
+        .to_owned()
+}
+
+fn xendit_callbacks() -> TableCreateStatement {
+    Table::create()
+        .table("xendit_callbacks")
+        .if_not_exists()
+        .col(timestamp("created_at"))
+        .col(timestamp("updated_at"))
+        .col(ColumnDef::new("id").uuid().not_null().primary_key())
+        .col(ColumnDef::new("payload").json_binary().not_null())
+        .col(ColumnDef::new("processed_at").timestamp_with_time_zone().null())
+        .to_owned()
 }
