@@ -21,8 +21,15 @@ zerpto-core = { git = "https://github.com/zerpto/srv-core", tag = "v0.1.0" }
 # must be listed: without it every Postgres connection fails at runtime.
 # `generators` keeps `cargo loco generate` working in debug builds.
 loco-rs = { version = "1.3", default-features = false, features = ["auth", "cli", "generators", "with-db", "db-postgres", "cache_inmem", "cache_redis", "worker_redis", "mailer"] }
+# gRPC contracts (generated code). Relay serves `relay`.
+zerpto-proto = { git = "https://github.com/zerpto/contract-proto", tag = "v0.1.1", features = ["relay"] }
 
 [dependencies]
+zerpto-proto = { workspace = true }
+# For `google.protobuf.Timestamp` in the generated code.
+prost-types = "0.14"
+# Calls the Xendit API (same version and TLS as zerpto-core).
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 zerpto-core = { workspace = true, features = ["events", "storage", "iam", "relay"] }
 loco-rs = { workspace = true  }
 serde = { version = "1", features = ["derive"] }
@@ -43,7 +50,7 @@ sea-orm = { version = "2.0", features = [
 ] }
 chrono = { version = "0.4" }
 # v7: every table's `id` is a time-ordered UUIDv7 (see AGENTS.md).
-uuid = { version = "1.6", features = ["v4", "v7"] }
+uuid = { version = "1.6", features = ["serde", "v4", "v7"] }
 # Request validation: `#[derive(Validate)]` on request bodies (with zerpto-core's
 # `ValidatedJson` and shared rules).
 validator = { version = "0.20", features = ["derive"] }

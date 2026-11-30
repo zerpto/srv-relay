@@ -96,6 +96,9 @@ Who calls or listens to this service, and what they need from it.
 | --- | --- | --- | --- |
 | IAM | Queue job (Redis, queue `relay`, `RelayWorker`) | Confirmation, reset-password, phone-code and invitation messages (`auth.*` templates) | Email is delivered when IAM has `RELAY_ENABLED=true`; phone codes fail (no SMS or WhatsApp provider yet) |
 | Billing | Queue job (Redis, queue `relay`, `RelayWorker`) | Billing reminders (template `billing.notice`, name not agreed yet) | Billing side is stubbed: no recipients yet |
+| Billing | gRPC (`zerpto.relay.v1` `PaymentGatewayService.CreatePaymentPage`, `CreateRefund`, port `5003`) | Payment pages and refunds | Served here; billing calls it |
+| Billing | Events `zerpto.relay.payment-page.updated`, `zerpto.relay.refund.updated` | How a payment or refund ended | Published here; billing consumes them |
+| Xendit (external) | HTTPS webhook, `POST /v1/relay/xendit` | Reports on payment pages and refunds, verified by `X-CALLBACK-TOKEN` | Built; Xendit's callback URL points here |
 
 ### Services this service depends on
 
@@ -103,7 +106,39 @@ What this service needs from other services. Rows marked "Wired" call the peer a
 
 | Affected endpoint | Service needed | Communication | Reason | Status now |
 | --- | --- | --- | --- | --- |
+| `CreatePaymentPage`, `CreateRefund` | Xendit (external) | HTTPS (`XENDIT_SECRET_API_KEY`) | Payment pages and refunds | Wired; keys come from the environment only |
 | Its own endpoints (when added) | IAM | gRPC (`zerpto.iam.v1` `Authorization/Authorize`, `IAM_GRPC_URL`) | Permission check on every request | Configured in the template; no endpoint uses it yet |
+
+## Payments
+
+Relay is the only service that talks to Xendit. Another service asks over gRPC
+(`zerpto.relay.v1`, rules in the proto), and relay answers later with an event.
+
+- `POST /v1/relay/xendit` checks `X-CALLBACK-TOKEN`, stores the call and answers
+  `200`. A job applies it; the scheduler runs `xendit:callbacks` every 5 minutes
+  for any job that never finished, so **run the scheduler**
+  (`cargo loco start --all`, or one `cargo loco scheduler` process).
+- Events need `EVENTS_ENABLED=true` to leave the outbox.
+- `external_id` and a refund's `reference_id` at Xendit are relay's own row ids,
+  not the caller's reference.
+- gRPC calls are not authenticated yet: never expose port `5003`.
+
+### Event payloads
+
+The envelope is `zerpto-core`'s; `tenant_id` is on it. Add fields, never change
+or remove them. Consumers match on `requesting_service` and `reference`.
+
+| Subject | `data` |
+|---|---|
+| `zerpto.relay.payment-page.updated` | `requesting_service`, `reference`, `gateway_payment_id`, `status` (`paid`, `expired`, `failed`), `amount` (decimal string), `currency`, `method` (`ewallet`, `qris`, `virtual_account`, `card`, `direct_debit`, `other` or null), `channel` (or null), `paid_at` (RFC 3339 or null) |
+| `zerpto.relay.refund.updated` | `requesting_service`, `reference`, `gateway_payment_id`, `gateway_refund_id` (or null), `status` (`succeeded`, `failed`), `amount`, `currency`, `completed_at` |
+
+An expired or failed page can still turn `paid` later; `paid` never changes.
+
+| Variable | Used for |
+|---|---|
+| `XENDIT_SECRET_API_KEY` | Payment pages and refunds. Empty: those calls fail with `UNAVAILABLE` |
+| `XENDIT_CALLBACK_TOKEN` | The webhook's token. Empty: every call is refused with `401` |
 
 ## The HTTP layer
 

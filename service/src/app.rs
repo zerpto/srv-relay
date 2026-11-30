@@ -21,8 +21,12 @@ use zerpto_core::{
 };
 
 use crate::{
-    events::subscriptions::subscriptions, http, initializers::grpc::GrpcServer,
-    workers::relay::RelayWorker,
+    events::subscriptions::subscriptions,
+    http,
+    initializers::grpc::GrpcServer,
+    models::_entities::{payment_pages, refunds, xendit_callbacks},
+    tasks::xendit_callbacks::XenditCallbacks,
+    workers::{relay::RelayWorker, xendit_callback::XenditCallbackWorker},
 };
 
 pub struct App;
@@ -72,6 +76,7 @@ impl Hooks for App {
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         // Loco registers its own `MailerWorker`.
         queue.register(RelayWorker::build(ctx)).await?;
+        queue.register(XenditCallbackWorker::build(ctx)).await?;
         Ok(())
     }
 
@@ -79,9 +84,13 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(OutboxCleanup);
+        tasks.register(XenditCallbacks);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, outbox::Entity).await?;
+        truncate_table(&ctx.db, payment_pages::Entity).await?;
+        truncate_table(&ctx.db, refunds::Entity).await?;
+        truncate_table(&ctx.db, xendit_callbacks::Entity).await?;
         Ok(())
     }
     async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {

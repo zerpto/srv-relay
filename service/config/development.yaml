@@ -24,6 +24,10 @@ scheduler:
       run: "outbox:cleanup days:7"
       schedule: "0 0 3 * * *"
       tags: ["maintenance"]
+    xendit_callbacks:
+      run: "xendit:callbacks"
+      schedule: "0 */5 * * * *"
+      tags: ["payments"]
 
 # Web server configuration
 server:
@@ -168,6 +172,12 @@ settings:
     r2_endpoint: "<%= get_env(name="R2_ENDPOINT", default="") %>"
     r2_access_key_id: "<%= get_env(name="R2_ACCESS_KEY_ID", default="") %>"
     r2_secret_access_key: "<%= get_env(name="R2_SECRET_ACCESS_KEY", default="") %>"
+  # The platform's Xendit account, which takes and returns money. Without the
+  # key every payment call fails; without the token every webhook is refused.
+  xendit:
+    base_url: "<%= get_env(name="XENDIT_BASE_URL", default="https://api.xendit.co") %>"
+    secret_api_key: "<%= get_env(name="XENDIT_SECRET_API_KEY", default="") %>"
+    callback_token: "<%= get_env(name="XENDIT_CALLBACK_TOKEN", default="") %>"
   # The sender of every message.
   mail:
     from: "<%= get_env(name="MAIL_FROM", default="Zerpto <no-reply@zerpto.local>") %>"
