@@ -102,5 +102,10 @@ settings:
   storage:
     driver: local
     dir: storage
+  # Tests run a local stand-in for Xendit on this port (tests/requests/support).
+  xendit:
+    base_url: "http://127.0.0.1:18766"
+    secret_api_key: "test-secret-key"
+    callback_token: "test-callback-token"
   mail:
     from: "Zerpto <no-reply@zerpto.local>"
