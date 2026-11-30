@@ -97,11 +97,23 @@ fn payment_pages() -> TableCreateStatement {
                 .not_null()
                 .check(Expr::col("state").is_in(STATES)),
         )
-        .col(ColumnDef::new("attempted_at").timestamp_with_time_zone().null())
-        .col(ColumnDef::new("locked_until").timestamp_with_time_zone().null())
+        .col(
+            ColumnDef::new("attempted_at")
+                .timestamp_with_time_zone()
+                .null(),
+        )
+        .col(
+            ColumnDef::new("locked_until")
+                .timestamp_with_time_zone()
+                .null(),
+        )
         .col(ColumnDef::new("gateway_payment_id").string().null())
         .col(ColumnDef::new("payment_url").string().null())
-        .col(ColumnDef::new("expires_at").timestamp_with_time_zone().null())
+        .col(
+            ColumnDef::new("expires_at")
+                .timestamp_with_time_zone()
+                .null(),
+        )
         // Whether the money arrived.
         .col(
             ColumnDef::new("status")
@@ -135,8 +147,16 @@ fn refunds() -> TableCreateStatement {
                 .not_null()
                 .check(Expr::col("state").is_in(STATES)),
         )
-        .col(ColumnDef::new("attempted_at").timestamp_with_time_zone().null())
-        .col(ColumnDef::new("locked_until").timestamp_with_time_zone().null())
+        .col(
+            ColumnDef::new("attempted_at")
+                .timestamp_with_time_zone()
+                .null(),
+        )
+        .col(
+            ColumnDef::new("locked_until")
+                .timestamp_with_time_zone()
+                .null(),
+        )
         .col(ColumnDef::new("gateway_refund_id").string().null())
         // What the first answer said, repeated to repeated requests.
         .col(
@@ -151,7 +171,11 @@ fn refunds() -> TableCreateStatement {
                 .not_null()
                 .check(Expr::col("status").is_in(["pending", "succeeded", "failed"])),
         )
-        .col(ColumnDef::new("completed_at").timestamp_with_time_zone().null())
+        .col(
+            ColumnDef::new("completed_at")
+                .timestamp_with_time_zone()
+                .null(),
+        )
         .to_owned()
 }
 
@@ -163,6 +187,10 @@ fn xendit_callbacks() -> TableCreateStatement {
         .col(timestamp("updated_at"))
         .col(ColumnDef::new("id").uuid().not_null().primary_key())
         .col(ColumnDef::new("payload").json_binary().not_null())
-        .col(ColumnDef::new("processed_at").timestamp_with_time_zone().null())
+        .col(
+            ColumnDef::new("processed_at")
+                .timestamp_with_time_zone()
+                .null(),
+        )
         .to_owned()
 }

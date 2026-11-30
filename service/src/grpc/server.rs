@@ -23,9 +23,7 @@ pub async fn serve(ctx: AppContext) -> Result<()> {
         .add_service(HealthServer::new(HealthService {
             service: settings.service,
         }))
-        .add_service(PaymentGatewayServiceServer::new(PaymentGateway::new(
-            &ctx,
-        )))
+        .add_service(PaymentGatewayServiceServer::new(PaymentGateway::new(&ctx)))
         .serve(addr)
         .await
         .map_err(|e| Error::string(&format!("gRPC server failed: {e}")))

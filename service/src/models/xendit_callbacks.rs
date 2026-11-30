@@ -77,9 +77,7 @@ impl Model {
                 id,
                 gateway_refund_id,
                 outcome,
-            }) => {
-                refunds::Model::apply(db, subject_prefix, id, gateway_refund_id, outcome).await?
-            }
+            }) => refunds::Model::apply(db, subject_prefix, id, gateway_refund_id, outcome).await?,
             None => true,
         };
         if !known {

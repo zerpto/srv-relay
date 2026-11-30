@@ -12,7 +12,7 @@ pub const REFUSED: &str = "refused";
 /// How long one call owns an attempt. Longer than the HTTP timeout, so two
 /// calls to Xendit for one attempt never run at once.
 #[must_use]
-pub fn lease() -> Duration {
+pub const fn lease() -> Duration {
     Duration::seconds(60)
 }
 

@@ -26,8 +26,7 @@ impl Task for XenditCallbacks {
         let before = Utc::now() - Duration::minutes(2);
         let mut failed = 0;
         for callback in xendit_callbacks::Model::unprocessed(&ctx.db, before, BATCH).await? {
-            if let Err(err) =
-                xendit_callbacks::Model::process(&ctx.db, &prefix, callback.id).await
+            if let Err(err) = xendit_callbacks::Model::process(&ctx.db, &prefix, callback.id).await
             {
                 tracing::error!(error = %err, callback = %callback.id, "could not apply a Xendit callback");
                 failed += 1;

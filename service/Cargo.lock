@@ -6805,7 +6805,18 @@ dependencies = [
  "ts-rs",
  "uuid",
  "validator",
- "zerpto-proto",
+ "zerpto-proto 0.5.0",
+]
+
+[[package]]
+name = "zerpto-proto"
+version = "0.1.1"
+dependencies = [
+ "prost",
+ "prost-types",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
 ]
 
 [[package]]
@@ -6832,6 +6843,8 @@ dependencies = [
  "insta",
  "loco-rs",
  "migration",
+ "prost-types",
+ "reqwest",
  "rstest",
  "sea-orm",
  "serde",
@@ -6845,6 +6858,7 @@ dependencies = [
  "uuid",
  "validator",
  "zerpto-core",
+ "zerpto-proto 0.1.1",
 ]
 
 [[package]]

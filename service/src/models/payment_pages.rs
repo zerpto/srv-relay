@@ -59,40 +59,40 @@ impl Model {
     /// # Errors
     ///
     /// When a query fails.
-    pub async fn begin(db: &DatabaseConnection, request: &PageRequest) -> ModelResult<Option<Self>> {
+    pub async fn begin(
+        db: &DatabaseConnection,
+        request: &PageRequest,
+    ) -> ModelResult<Option<Self>> {
         let found = Self::find_by_key(db, &request.requesting_service, request.reference).await?;
-        let row = match found {
-            Some(row) => row,
-            None => {
-                let inserted = ActiveModel {
-                    tenant_id: ActiveValue::set(request.tenant_id),
-                    requesting_service: ActiveValue::set(request.requesting_service.clone()),
-                    reference: ActiveValue::set(request.reference),
-                    amount: ActiveValue::set(request.amount),
-                    currency: ActiveValue::set(request.currency.clone()),
-                    description: ActiveValue::set(request.description.clone()),
-                    payer_email: ActiveValue::set(request.payer_email.clone()),
-                    success_url: ActiveValue::set(request.success_url.clone()),
-                    cancel_url: ActiveValue::set(request.cancel_url.clone()),
-                    lifetime_seconds: ActiveValue::set(request.lifetime_seconds),
-                    state: ActiveValue::set(REQUESTED.to_string()),
-                    status: ActiveValue::set(PaymentStatus::Pending.as_str().to_string()),
-                    ..Default::default()
+        let row = if let Some(row) = found {
+            row
+        } else {
+            let inserted = ActiveModel {
+                tenant_id: ActiveValue::set(request.tenant_id),
+                requesting_service: ActiveValue::set(request.requesting_service.clone()),
+                reference: ActiveValue::set(request.reference),
+                amount: ActiveValue::set(request.amount),
+                currency: ActiveValue::set(request.currency.clone()),
+                description: ActiveValue::set(request.description.clone()),
+                payer_email: ActiveValue::set(request.payer_email.clone()),
+                success_url: ActiveValue::set(request.success_url.clone()),
+                cancel_url: ActiveValue::set(request.cancel_url.clone()),
+                lifetime_seconds: ActiveValue::set(request.lifetime_seconds),
+                state: ActiveValue::set(REQUESTED.to_string()),
+                status: ActiveValue::set(PaymentStatus::Pending.as_str().to_string()),
+                ..Default::default()
+            }
+            .insert(db)
+            .await;
+            match inserted {
+                Ok(row) => row,
+                // The same key arrived at the same time.
+                Err(err) if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
+                    Self::find_by_key(db, &request.requesting_service, request.reference)
+                        .await?
+                        .ok_or(ModelError::EntityNotFound)?
                 }
-                .insert(db)
-                .await;
-                match inserted {
-                    Ok(row) => row,
-                    // The same key arrived at the same time.
-                    Err(err)
-                        if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) =>
-                    {
-                        Self::find_by_key(db, &request.requesting_service, request.reference)
-                            .await?
-                            .ok_or(ModelError::EntityNotFound)?
-                    }
-                    Err(err) => return Err(err.into()),
-                }
+                Err(err) => return Err(err.into()),
             }
         };
         Ok(row.matches(request).then_some(row))
@@ -187,11 +187,7 @@ impl Model {
     /// # Errors
     ///
     /// When a query fails.
-    pub async fn accept(
-        db: &DatabaseConnection,
-        id: Uuid,
-        invoice: &Invoice,
-    ) -> ModelResult<Self> {
+    pub async fn accept(db: &DatabaseConnection, id: Uuid, invoice: &Invoice) -> ModelResult<Self> {
         let txn = db.begin().await?;
         let mut update = Self::lock(&txn, id).await?.into_active_model();
         update.state = ActiveValue::set(ACCEPTED.to_string());

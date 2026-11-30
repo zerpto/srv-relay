@@ -60,9 +60,7 @@ pub async fn receive(
     let body = serde_json::from_slice::<Value>(&body)
         .ok()
         .filter(Value::is_object)
-        .ok_or_else(|| {
-            Problem::bad_request("invalid_body", "The body must be a JSON object.")
-        })?;
+        .ok_or_else(|| Problem::bad_request("invalid_body", "The body must be a JSON object."))?;
     if Report::parse(&body).is_none() {
         return Ok(StatusCode::OK.into_response());
     }

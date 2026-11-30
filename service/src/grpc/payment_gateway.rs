@@ -317,7 +317,9 @@ impl PaymentGatewayService for PaymentGateway {
             page.tenant_id != request.tenant_id
                 || page.requesting_service != request.requesting_service
         }) {
-            return Err(invalid("gateway_payment_id is not a payment of this caller"));
+            return Err(invalid(
+                "gateway_payment_id is not a payment of this caller",
+            ));
         }
 
         let xendit = Xendit::load(&self.ctx);
@@ -336,7 +338,12 @@ impl PaymentGatewayService for PaymentGateway {
 
         let outcome = send_refund(xendit, &refund, first).await;
         match outcome {
-            Ok(answer) if matches!(answer.status.to_uppercase().as_str(), "FAILED" | "CANCELLED") => {
+            Ok(answer)
+                if matches!(
+                    answer.status.to_uppercase().as_str(),
+                    "FAILED" | "CANCELLED"
+                ) =>
+            {
                 refund.refuse(db).await.map_err(|err| internal(&err))?;
                 Err(refused())
             }

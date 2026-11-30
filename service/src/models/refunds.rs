@@ -52,35 +52,32 @@ impl Model {
         request: &RefundRequest,
     ) -> ModelResult<Option<Self>> {
         let found = Self::find_by_key(db, &request.requesting_service, request.reference).await?;
-        let row = match found {
-            Some(row) => row,
-            None => {
-                let inserted = ActiveModel {
-                    tenant_id: ActiveValue::set(request.tenant_id),
-                    requesting_service: ActiveValue::set(request.requesting_service.clone()),
-                    reference: ActiveValue::set(request.reference),
-                    gateway_payment_id: ActiveValue::set(request.gateway_payment_id.clone()),
-                    amount: ActiveValue::set(request.amount),
-                    currency: ActiveValue::set(request.currency.clone()),
-                    reason: ActiveValue::set(request.reason.clone()),
-                    state: ActiveValue::set(REQUESTED.to_string()),
-                    status: ActiveValue::set(PENDING.to_string()),
-                    ..Default::default()
+        let row = if let Some(row) = found {
+            row
+        } else {
+            let inserted = ActiveModel {
+                tenant_id: ActiveValue::set(request.tenant_id),
+                requesting_service: ActiveValue::set(request.requesting_service.clone()),
+                reference: ActiveValue::set(request.reference),
+                gateway_payment_id: ActiveValue::set(request.gateway_payment_id.clone()),
+                amount: ActiveValue::set(request.amount),
+                currency: ActiveValue::set(request.currency.clone()),
+                reason: ActiveValue::set(request.reason.clone()),
+                state: ActiveValue::set(REQUESTED.to_string()),
+                status: ActiveValue::set(PENDING.to_string()),
+                ..Default::default()
+            }
+            .insert(db)
+            .await;
+            match inserted {
+                Ok(row) => row,
+                // The same key arrived at the same time.
+                Err(err) if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
+                    Self::find_by_key(db, &request.requesting_service, request.reference)
+                        .await?
+                        .ok_or(ModelError::EntityNotFound)?
                 }
-                .insert(db)
-                .await;
-                match inserted {
-                    Ok(row) => row,
-                    // The same key arrived at the same time.
-                    Err(err)
-                        if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) =>
-                    {
-                        Self::find_by_key(db, &request.requesting_service, request.reference)
-                            .await?
-                            .ok_or(ModelError::EntityNotFound)?
-                    }
-                    Err(err) => return Err(err.into()),
-                }
+                Err(err) => return Err(err.into()),
             }
         };
         Ok(row.matches(request).then_some(row))
