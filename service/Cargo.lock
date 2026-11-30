@@ -6811,7 +6811,6 @@ dependencies = [
 [[package]]
 name = "zerpto-proto"
 version = "0.1.1"
-source = "git+https://github.com/zerpto/contract-proto?tag=v0.1.1#f47df9a0a5d97850ffe90308ee24f4fc3c7b854d"
 dependencies = [
  "prost",
  "prost-types",
