@@ -20,10 +20,10 @@ The service was called `notification`, then `integration`. The job queue is `rel
 
 ## Extension manifest
 
-`relay` is a core extension of IAM. Its manifest, [`../federation/manifest.yaml`](../federation/manifest.yaml), is the
-only copy: it declares the `relay.*` permissions. The [frontend app](../federation) serves it at
-`http://localhost:3003/manifest.yaml`, and IAM fetches it from `RELAY_MANIFEST_URL` when it starts. This service does
-not serve it. After changing it, restart IAM.
+`relay` is a core extension of IAM. Its manifest, [`../manifest.yaml`](../manifest.yaml), is the
+only copy: it declares the `relay.*` permissions. This service serves it at
+`http://localhost:4003/manifest.yaml` (`src/http/manifest.rs`, which compiles the file in and fills `remote` from
+`EXTENSION_URL`), and IAM fetches it from `RELAY_MANIFEST_URL` when it starts. After changing it, restart IAM.
 
 ## Ports
 

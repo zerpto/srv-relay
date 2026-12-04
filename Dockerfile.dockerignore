@@ -5,6 +5,9 @@
 # contract.proto and web.ui are downloaded by the package managers, so they are not listed.
 **
 
+# The extension manifest, compiled into the backend
+!manifest.yaml
+
 # Backend (add build.rs once the service serves its own gRPC contract)
 !service/Cargo.toml
 !service/Cargo.lock
@@ -19,7 +22,6 @@
 !federation/pnpm-lock.yaml
 !federation/pnpm-workspace.yaml
 !federation/extension.json
-!federation/manifest.yaml
 !federation/next.config.ts
 !federation/proxy.ts
 !federation/rsbuild.config.ts

@@ -27,10 +27,10 @@ code is added here.
 
 ## Extension manifest
 
-- `../federation/manifest.yaml` is the only copy of relay's IAM manifest. A new
+- `../manifest.yaml` is the only copy of relay's IAM manifest. A new
   `relay.*` permission goes there, never in Rust or in IAM.
-- The frontend app in `../federation` serves it. This service has no
-  `/manifest.yaml` route; do not add one.
+- This service serves it at `/manifest.yaml` (`src/http/manifest.rs`). `scripts/version.py` keeps its
+  version in step with `Cargo.toml`.
 
 ## The shared crate: `zerpto-core`
 

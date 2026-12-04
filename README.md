@@ -3,7 +3,7 @@
 | Folder | What |
 | --- | --- |
 | [`service/`](service) | The Rust service (Loco), service name `relay`: the gate to external parties (email, SMS, push, webhooks, third-party data). HTTP `4003`, gRPC `5003`. See its [README](service/README.md) |
-| [`federation/`](federation) | Its federated frontend (port `3003`): a placeholder page that `web.app` cannot load yet. It serves the extension's `manifest.yaml`. See its [README](federation/README.md) |
+| [`federation/`](federation) | Its federated frontend (port `3003`): a placeholder page that `web.app` cannot load yet. The backend serves the extension's `manifest.yaml`, kept at the root of this repository. See its [README](federation/README.md) |
 
 One git repository covers both. The CI workflows in `.github/` run inside `service/`.
 
@@ -38,10 +38,21 @@ uses `--locked` and `--frozen-lockfile`, so commit `service/Cargo.lock` and `fed
 HTTP on 4003, gRPC on 5003 and the frontend on 3003. Settings come from environment variables; those without a default
 are in [service/config/production.yaml](service/config/production.yaml).
 
-Publishing a GitHub release with a version tag (`v1.2.3`) builds the optimised image (`PRODUCTION=true`) for `linux/amd64`
+Merging the Set Version pull request (below) and publishing the draft release it leaves, or publishing a GitHub release by hand with a version tag (`v1.2.3`), builds the optimised image (`PRODUCTION=true`) for `linux/amd64`
 and pushes it as `ghcr.io/<owner>/relay`, tagged `1.2.3`, `1.2` and `latest`
 ([release-build.yaml](.github/workflows/release-build.yaml)). It needs the repository secret `REPO_READ_TOKEN` (a token
 that can read `srv-core`, `contract-proto`, `web-ui` and `web-sdk`), read access to the packages `baseimg-builder` and
 `baseimg-runtime` (published by `infra.container`), and optionally the repository variable `BASE_IMAGE_TAG` to pin the
-base images (default `0.1.0`). A push to `main` that changes a lockfile or the Dockerfile runs the same build without
-publishing, to warm the caches releases start from.
+base images (default `0.1.1`). The image layers are cached in the registry (`ghcr.io/<owner>/relay-buildcache:cache`), so no run
+has to warm a cache first.
+
+### Setting the version
+
+The repository has one version, in `federation/package.json`, `service/Cargo.toml`, `service/migration/Cargo.toml` and
+`service/Cargo.lock` and `manifest.yaml`. `python3 scripts/version.py set 0.2.0` writes all of them and
+`python3 scripts/version.py check` fails if they differ.
+
+On GitHub, run the workflow [Set Version](.github/workflows/version.yaml) with the new version: it opens a pull
+request on `main` from `release/v<version>`. Merging it makes [Tag Version](.github/workflows/tag.yaml) push the tag
+`v<version>`. It also creates a draft GitHub release (generated notes; a version such as `0.2.0-rc.1` is marked as a pre-release). Publishing the draft starts [release-build.yaml](.github/workflows/release-build.yaml), which builds and publishes the image. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on,
+and CI does not start on that pull request by itself (close and reopen it).
