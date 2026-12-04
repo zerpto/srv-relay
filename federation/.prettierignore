@@ -3,5 +3,3 @@ public/
 dist-standalone/
 next-env.d.ts
 pnpm-lock.yaml
-# Holds `${...}` placeholders.
-manifest.yaml

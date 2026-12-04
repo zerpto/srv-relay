@@ -1,0 +1,29 @@
+# The manifest of the relay extension, the only copy.
+# Served by the backend at GET /manifest.yaml (service/src/http/manifest.rs, which compiles this file
+# in). Only `remote` is filled, when the request is served: with EXTENSION_URL plus
+# /mf/mf-manifest.json. Everything else is written out here. `version` is set by scripts/version.py
+# with the rest of the repository's version, and `expose` and `shared` follow SHARED_DEPENDENCIES in
+# @zerpto/ui (web.ui/src/federation.js).
+# Shape and checks: srv.iam/service/src/extensions/manifest.rs and manifest_check.rs.
+# `relay` is a core extension: nothing is registered. IAM fetches this file from its
+# RELAY_MANIFEST_URL when it starts.
+key: relay
+name: Relay
+description: Messages, webhooks and files exchanged with the outside world.
+version: "0.1.0"
+core_api: "^1"
+requires:
+  services: []
+  grpc: []
+  topics: []
+  permissions: []
+backend:
+  publishes: []
+  permissions:
+    - { key: files.upload, kind: write, minimum_plan: paid, description: "Keep receipts and documents attached to records." }
+# No menu entry yet.
+frontend:
+  mode: module-federation
+  remote: ${remote}
+  expose: ./Routes
+  shared: {"react": "^19.2.0", "react/jsx-runtime": "^19.2.0", "react/jsx-dev-runtime": "^19.2.0", "react-dom": "^19.2.0", "react-dom/client": "^19.2.0", "@headlessui/react": "^2.2.0", "@zerpto/ui": "^0.1.0"}

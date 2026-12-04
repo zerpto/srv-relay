@@ -27,10 +27,10 @@ code is added here.
 
 ## Extension manifest
 
-- `../federation/manifest.yaml` is the only copy of relay's IAM manifest. A new
+- `../manifest.yaml` is the only copy of relay's IAM manifest. A new
   `relay.*` permission goes there, never in Rust or in IAM.
-- The frontend app in `../federation` serves it. This service has no
-  `/manifest.yaml` route; do not add one.
+- This service serves it at `/manifest.yaml` (`src/http/manifest.rs`). `scripts/version.py` keeps its
+  version in step with `Cargo.toml`.
 
 ## The shared crate: `zerpto-core`
 
@@ -285,6 +285,9 @@ re-implement them per service.
   `<this-service>-<purpose>`.
 - The event body (`EventEnvelope.data`) is a contract: add fields, never change
   or remove them.
+- Event contracts live in `contract.event` (`events/relay/*.schema.json` for this
+  service's own). Change the schema there first, then the code; never describe
+  payload fields in this repo, link to the schema.
 - Off by default (`EVENTS_ENABLED=false` in development). `docker compose up -d`
   starts Postgres, Redis and NATS for local work.
 
