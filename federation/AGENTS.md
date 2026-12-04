@@ -23,8 +23,8 @@ IAM) and [`web.ui/README.md`](../../web.ui/README.md) (the host and extension co
 - `key`, `route` and `port` live in `extension.json` only. Do not hard-code them elsewhere.
 - `relay` is a core extension key: it is never registered in IAM. `manifest.yaml` here is
   its only copy, which IAM fetches at startup. Do not change IAM from this repository; report it.
-- The manifest declares the `relay.*` permissions the service checks and no events or menu entry.
-  A new `relay.*` permission goes there, never in Rust or in IAM; adding events or a menu entry is
+- The manifest declares the `zerpto.relay.*` permissions the service checks and no events or menu entry.
+  A new `zerpto.relay.*` permission goes there, never in Rust or in IAM; adding events or a menu entry is
   a decision to ask about. Permission keys are `relay.{resource}.{action}`, menu keys
   `relay.{name}`. The manifest must pass
   `srv.iam/service/src/extensions/manifest_check.rs`; menu icons must exist in

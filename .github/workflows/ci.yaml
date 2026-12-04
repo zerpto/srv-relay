@@ -12,7 +12,9 @@ defaults:
     working-directory: service
 
 env:
-  RUST_TOOLCHAIN: stable
+  # The Rust version of the base image zerpto/baseimg-builder (RUST_VERSION in infra.container), so CI
+  # checks with the compiler that builds the release. Raise them together.
+  RUST_TOOLCHAIN: "1.94"
   TOOLCHAIN_PROFILE: minimal
 
 jobs:
@@ -25,8 +27,8 @@ jobs:
 
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: rustfmt
@@ -42,8 +44,8 @@ jobs:
 
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Install protoc
@@ -88,8 +90,8 @@ jobs:
 
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Install protoc

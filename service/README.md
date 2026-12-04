@@ -123,17 +123,18 @@ Relay is the only service that talks to Xendit. Another service asks over gRPC
   not the caller's reference.
 - gRPC calls are not authenticated yet: never expose port `5003`.
 
-### Event payloads
+### Events
 
-The envelope is `zerpto-core`'s; `tenant_id` is on it. Add fields, never change
-or remove them. Consumers match on `requesting_service` and `reference`.
+The contracts live in [contract.event](../../contract.event/README.md); the schema
+is the only source of truth for fields, values and consumer guidance. Relay
+publishes both in the transaction that records the outcome, on stream `RELAY`.
 
-| Subject | `data` |
-|---|---|
-| `zerpto.relay.payment-page.updated` | `requesting_service`, `reference`, `gateway_payment_id`, `status` (`paid`, `expired`, `failed`), `amount` (decimal string), `currency`, `method` (`ewallet`, `qris`, `virtual_account`, `card`, `direct_debit`, `other` or null), `channel` (or null), `paid_at` (RFC 3339 or null) |
-| `zerpto.relay.refund.updated` | `requesting_service`, `reference`, `gateway_payment_id`, `gateway_refund_id` (or null), `status` (`succeeded`, `failed`), `amount`, `currency`, `completed_at` |
+| Subject | Published when | Schema |
+|---|---|---|
+| `zerpto.relay.payment-page.updated` | A payment page's status changes after Xendit reports on it (`paid`, `expired` or `failed`) | [schema](../../contract.event/events/relay/payment-page.updated.schema.json) |
+| `zerpto.relay.refund.updated` | A refund ends, succeeded or failed | [schema](../../contract.event/events/relay/refund.updated.schema.json) |
 
-An expired or failed page can still turn `paid` later; `paid` never changes.
+To change an event, change the schema in contract.event first, then the code.
 
 | Variable | Used for |
 |---|---|

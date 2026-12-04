@@ -17,7 +17,7 @@ requires:
 backend:
   publishes: []
   permissions:
-    - { key: relay.files.upload, kind: write, minimum_plan: paid, description: "Keep receipts and documents attached to records." }
+    - { key: files.upload, kind: write, minimum_plan: paid, description: "Keep receipts and documents attached to records." }
 # No menu entry yet.
 frontend:
   mode: module-federation

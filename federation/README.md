@@ -6,7 +6,7 @@ The backend is in [`../service`](../service).
 
 It is a skeleton: one placeholder page at `/relay`, in English and Bahasa Indonesia. It
 has no message or webhook screens, calls no API and adds no menu entry. The manifest declares the
-`relay.files.upload` permission.
+`zerpto.relay.files.upload` permission.
 
 **`web.app` cannot load it yet.** See [How the web app finds it](#how-the-web-app-finds-it).
 
