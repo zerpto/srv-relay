@@ -1,6 +1,6 @@
 {
   "name": "extension-relay",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
   "description": "Federated frontend of the Zerpto relay service: a Next.js app serving a remote for web.app",
   "type": "module",
