@@ -38,12 +38,12 @@ uses `--locked` and `--frozen-lockfile`, so commit `service/Cargo.lock` and `fed
 HTTP on 4003, gRPC on 5003 and the frontend on 3003. Settings come from environment variables; those without a default
 are in [service/config/production.yaml](service/config/production.yaml).
 
-Merging the Set Version pull request (below) and publishing the draft release it leaves, or publishing a GitHub release by hand with a version tag (`v1.2.3`), builds the optimised image (`PRODUCTION=true`) for `linux/amd64`
+Merging the Set Version pull request (below) and publishing the draft release it leaves, or publishing a GitHub release by hand with a version tag (`v1.2.3`), builds the optimised image (`PRODUCTION=true`) for `linux/amd64` and `linux/arm64`
 and pushes it as `ghcr.io/<owner>/relay`, tagged `1.2.3`, `1.2` and `latest`
 ([release-build.yaml](.github/workflows/release-build.yaml)). It needs the repository secret `REPO_READ_TOKEN` (a token
 that can read `srv-core`, `contract-proto`, `web-ui` and `web-sdk`), read access to the packages `baseimg-builder` and
 `baseimg-runtime` (published by `infra.container`), and optionally the repository variable `BASE_IMAGE_TAG` to pin the
-base images (default `0.1.1`). The image layers are cached in the registry (`ghcr.io/<owner>/relay-buildcache:cache`), so no run
+base images (default `0.1.1`). The image layers are cached in the registry (`ghcr.io/<owner>/relay-buildcache` (one tag per architecture)), so no run
 has to warm a cache first.
 
 ### Setting the version
