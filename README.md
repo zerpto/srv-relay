@@ -26,7 +26,7 @@ BuildKit caches shared with the other services on the same builder.
 | `PRODUCTION` | `false` | `true`: fully optimised binary (fat LTO, size), slower to compile. Leave it off for development and testing |
 | `BUILDER_IMAGE`, `RUNTIME_IMAGE` | the `ghcr.io/zerpto/baseimg-*` images above | The base images, for example local `:dev` builds of `infra.container` |
 | `BUILD_SHA` | | Commit id, compiled into the app's version and the Sentry release |
-| `HTTP_PORT`, `GRPC_PORT`, `FRONTEND_PORT` | `4003`, `5003`, `3003` | The image's default ports |
+| `HTTP_PORT`, `GRPC_PORT`, `FRONTEND_PORT` | `80`, `50051`, `3030` | The image's default ports |
 
 The ports can also be changed without a rebuild, when the container starts: set `PORT`, `GRPC_PORT` or `FRONTEND_PORT`.
 The [Dockerfile](Dockerfile) and [docker/](docker) are the same in every service except the values under "The service"
