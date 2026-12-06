@@ -10,7 +10,7 @@
 key: relay
 name: Relay
 description: Messages, webhooks and files exchanged with the outside world.
-version: "0.2.0"
+version: "0.2.1"
 core_api: "^1"
 requires:
   services: []
