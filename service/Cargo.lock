@@ -6782,6 +6782,7 @@ dependencies = [
 [[package]]
 name = "zerpto-core"
 version = "0.1.1"
+source = "git+https://github.com/zerpto/srv-core?tag=v0.1.1#2ee312b41ca35e264129a3647b6dd34f2fbaf201"
 dependencies = [
  "async-nats",
  "async-trait",
