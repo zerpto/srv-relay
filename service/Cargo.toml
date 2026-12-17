@@ -14,7 +14,8 @@ default-run = "relay"
 # relay). Services pin a released tag and update by bumping it:
 #   zerpto-core = { git = "<repo url>", tag = "v0.1.0" }
 # The path form is for developing core and a service side by side.
-zerpto-core = { git = "https://github.com/zerpto/srv-core", tag = "v0.1.1" }
+# Local checkout until core v0.2.0 is tagged; go back to the git tag before a release.
+zerpto-core = { path = "../../srv.core" }
 # zerpto-core pins the Loco version: keep `version` on the same minor as core's.
 # Loco's default features include `db-sqlite` (and mailer, compression); they
 # are listed out here without them so SQLite is never compiled. `db-postgres`

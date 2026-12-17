@@ -16,6 +16,15 @@ docker build --secret id=GIT_AUTH_TOKEN -t zerpto/relay:dev .                   
 docker build --secret id=GIT_AUTH_TOKEN --build-arg PRODUCTION=true -t zerpto/relay:<version> .  # release
 ```
 
+Or use the [Makefile](Makefile) (`make help`):
+
+```sh
+make build-dev     # fast build, tag zerpto/relay:dev
+make build-prod    # release build, tag zerpto/relay:<version> (scripts/version.py)
+```
+
+The GitHub token comes from `GIT_AUTH_TOKEN` or the file `GIT_AUTH_TOKEN_FILE`.
+
 It starts from two shared base images (see `infra.container` in the monorepo):
 `ghcr.io/zerpto/baseimg-builder:0.1.0` for the build stages and `ghcr.io/zerpto/baseimg-runtime:0.1.0` for the final
 image. If the packages are private, run `docker login ghcr.io` first. Downloads and compiled Rust dependencies are kept in

@@ -19,6 +19,10 @@
 # private repositories, the GIT_AUTH_TOKEN secret is a token that can read them; it is never stored
 # in the image. What is sent to the builder is limited by Dockerfile.dockerignore, beside this file.
 #
+# While service/Cargo.toml takes zerpto-core by path (../../srv.core), the build also needs that
+# checkout as a named context: --build-context srv.core=../srv.core (`make build-dev` passes it).
+# With the git tag it is left out and zerpto-core is downloaded like the rest.
+#
 # The build stages start from ghcr.io/zerpto/baseimg-builder (infra.container): the toolchains, the shared Cargo
 # profile, and git set up for GIT_AUTH_TOKEN. Downloads and sccache live in the BuildKit cache mounts
 # the base documents, under ids shared by every service. The compiled dependencies are a layer of
@@ -52,10 +56,20 @@ ARG PRODUCTION=true
 #   recipe   what decides the dependencies: the manifests and the lockfile, with this crate's own
 #            version set to 0.0.0 (a version bump must not change the layer), and empty sources.
 #   backend  compiles that recipe, then adds the real sources and compiles this crate.
+# An empty stand-in, so the file also builds without --build-context; the named context of the same
+# name replaces it. Without the context a path dependency is missing and the backend stage fails.
+FROM scratch AS srv.core
+
 FROM ${BUILDER_IMAGE} AS recipe
 ARG SERVICE
 
 WORKDIR /src/${SERVICE}/service
+# A path dependency on zerpto-core: ../../srv.core from here is /src/srv.core. Only what its build
+# reads is copied, so its target/ is not sent to the builder. The brackets make each source a
+# pattern, which may match nothing: these lines also work without the context.
+COPY --from=srv.core Cargo.tom[l] build.r[s] /src/srv.core/
+COPY --from=srv.core sr[c]/ /src/srv.core/src/
+COPY --from=srv.core prot[o]/ /src/srv.core/proto/
 COPY service/Cargo.toml service/Cargo.lock ./
 COPY service/migration/Cargo.toml migration/
 

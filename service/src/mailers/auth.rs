@@ -48,26 +48,27 @@ impl Mailer for AuthMailer {}
 impl AuthMailer {
     /// # Errors
     ///
-    /// When the message cannot be rendered or queued.
+    /// When the message cannot be rendered or the mail server refuses it.
     pub async fn verify_email(ctx: &AppContext, to: &str, data: &VerifyEmail) -> Result<()> {
         Self::send(ctx, to, &VERIFY_EMAIL, serde_json::to_value(data)?).await
     }
 
     /// # Errors
     ///
-    /// When the message cannot be rendered or queued.
+    /// When the message cannot be rendered or the mail server refuses it.
     pub async fn reset_password(ctx: &AppContext, to: &str, data: &ResetPassword) -> Result<()> {
         Self::send(ctx, to, &RESET_PASSWORD, serde_json::to_value(data)?).await
     }
 
     /// # Errors
     ///
-    /// When the message cannot be rendered or queued.
+    /// When the message cannot be rendered or the mail server refuses it.
     pub async fn invitation(ctx: &AppContext, to: &str, data: &Invitation) -> Result<()> {
         Self::send(ctx, to, &INVITATION, serde_json::to_value(data)?).await
     }
 
-    /// Renders the templates and queues the mail; Loco's `MailerWorker` sends it.
+    /// Renders the templates and sends the mail now, so the caller learns the
+    /// mail server's answer (`mail_template` would only queue it).
     async fn send(
         ctx: &AppContext,
         to: &str,
@@ -75,7 +76,7 @@ impl AuthMailer {
         locals: serde_json::Value,
     ) -> Result<()> {
         let settings: MailSettings = CoreSettings::section(ctx, "mail")?;
-        Self::mail_template(
+        Self::mail_template_now(
             ctx,
             templates,
             mailer::Args {

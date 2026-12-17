@@ -2,7 +2,8 @@
 # Dockerfile). Paths are relative to that root.
 #
 # An allow list: everything is left out, then what the build needs is added back. srv.core,
-# contract.proto and web.ui are downloaded by the package managers, so they are not listed.
+# contract.proto and web.ui are downloaded by the package managers, so they are not listed. (A local
+# srv.core comes in as its own named context, which this file does not filter.)
 **
 
 # The extension manifest, compiled into the backend

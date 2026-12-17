@@ -69,8 +69,8 @@ variables win over it.
 ## Messages
 
 Other services queue a `zerpto_core::relay::RelayMessage` on this service's Redis (queue `relay`), so their
-`RELAY_REDIS_URL` must be this service's `REDIS_URL`. `RelayWorker` (`src/workers/relay.rs`) renders the template
-and queues it for Loco's `MailerWorker`, which sends it over SMTP.
+`RELAY_REDIS_URL` must be this service's `REDIS_URL`. `RelayWorker` (`src/workers/relay.rs`) records the message
+in the message log, renders the template and sends it over SMTP at once (`src/mailers/delivery.rs`).
 
 | Template | Channel | `data` |
 |---|---|---|
@@ -78,9 +78,36 @@ and queues it for Loco's `MailerWorker`, which sends it over SMTP.
 | `auth.reset_password` | `email` | `name`, `reset_url` |
 | `auth.invitation` | `email` | `company`, `accept_url`, `expires_in_days` |
 
-Anything else (other channels such as `auth.phone_code`, unknown templates, missing data) fails the job. There are
-no automatic retries on the Redis queue: failed jobs stay in Redis and `cargo loco jobs retry` queues them again.
 Job data holds reset links and codes, so keep Redis private.
+
+### Message log
+
+Every message is recorded in `messages`, each sending attempt in `message_attempts` (`src/models/messages.rs`). The
+id is the sender's (`RelayMessage.id`, set by `zerpto-core` 0.2), so a job queued twice is sent once.
+
+| Status | Meaning |
+|---|---|
+| `queued` | Received, not tried yet |
+| `sending` | An attempt is running |
+| `sent` | The mail server accepted it (not proof it reached the inbox). Final |
+| `retrying` | An attempt failed; the next one is at `next_attempt_at` |
+| `failed` | It will not be sent. Final |
+
+Why an attempt failed (`error_code`, `src/mailers/delivery_error.rs`): `unreachable` (connection, TLS, timeout, no
+mailer) and `rejected_temporarily` (SMTP 4xx) are retried; `rejected` (SMTP 5xx), `unknown_template`,
+`unsupported_channel` (such as `auth.phone_code` today) and `invalid_data` fail at once.
+
+- Retries: at most 5 attempts, 1 min, 5 min, 30 min and 2 h apart. The scheduler job `relay:retry` (every minute)
+  makes the due ones, also attempts whose run stopped and jobs received but never started. The Redis queue itself
+  retries nothing; do not set `max_retries`.
+- Only metadata is kept. `payload` (the job's `data`) is kept while the message may still be sent and cleared once
+  it is `sent` or `failed`; it is never logged or returned.
+- Every change to `sent`, `retrying` or `failed` publishes `zerpto.relay.message.updated`
+  ([schema](../../contract.event/events/relay/message.updated.schema.json)), for messages with a tenant only
+  (events need one).
+- Tenants read their log with `GET /v1/relay/messages` and `GET /v1/relay/messages/{id}`, which need
+  `zerpto.relay.messages.read`. Ops read the tables.
+- `relay:messages-cleanup` (daily 03:30) deletes messages older than `RELAY_LOG_RETENTION_DAYS` (default 90).
 
 ## Service dependencies
 
@@ -98,6 +125,8 @@ Who calls or listens to this service, and what they need from it.
 | Billing | Queue job (Redis, queue `relay`, `RelayWorker`) | Billing reminders (template `billing.notice`, name not agreed yet) | Billing side is stubbed: no recipients yet |
 | Billing | gRPC (`zerpto.relay.v1` `PaymentGatewayService.CreatePaymentPage`, `CreateRefund`, port `5003`) | Payment pages and refunds | Served here; billing calls it |
 | Billing | Events `zerpto.relay.payment-page.updated`, `zerpto.relay.refund.updated` | How a payment or refund ended | Published here; billing consumes them |
+| Any sender (IAM, Billing) | Event `zerpto.relay.message.updated` | Whether a message it queued was sent, is retried or failed | Published here; no consumer yet |
+| Web app (tenant admins) | REST `GET /v1/relay/messages`, `GET /v1/relay/messages/{id}` | The message log of the tenant | Built; no screen yet |
 | Xendit (external) | HTTPS webhook, `POST /v1/relay/xendit` | Reports on payment pages and refunds, verified by `X-CALLBACK-TOKEN` | Built; Xendit's callback URL points here |
 
 ### Services this service depends on
@@ -107,7 +136,7 @@ What this service needs from other services. Rows marked "Wired" call the peer a
 | Affected endpoint | Service needed | Communication | Reason | Status now |
 | --- | --- | --- | --- | --- |
 | `CreatePaymentPage`, `CreateRefund` | Xendit (external) | HTTPS (`XENDIT_SECRET_API_KEY`) | Payment pages and refunds | Wired; keys come from the environment only |
-| Its own endpoints (when added) | IAM | gRPC (`zerpto.iam.v1` `Authorization/Authorize`, `IAM_GRPC_URL`) | Permission check on every request | Configured in the template; no endpoint uses it yet |
+| `GET /v1/relay/messages`, `GET /v1/relay/messages/{id}` | IAM | gRPC (`zerpto.iam.v1` `Authorization/Authorize`, `IAM_GRPC_URL`) | Permission check on every request (`zerpto.relay.messages.read`) | Wired |
 
 ## Payments
 

@@ -1,10 +1,9 @@
 //! The jobs other services queue with `zerpto_core::relay::RelayMessage`.
 
-use loco_rs::{prelude::*, Error};
-use serde::de::DeserializeOwned;
-use zerpto_core::relay::RelayMessage;
+use loco_rs::prelude::*;
+use zerpto_core::{relay::RelayMessage, settings::CoreSettings};
 
-use crate::mailers::auth::AuthMailer;
+use crate::{mailers::delivery::deliver, models::messages};
 
 /// The class name and the queue are `zerpto-core`'s contract with the senders.
 pub struct RelayWorker {
@@ -21,39 +20,15 @@ impl BackgroundWorker<RelayMessage> for RelayWorker {
         Self { ctx: ctx.clone() }
     }
 
-    /// Hands the message to the mailer for its template. Anything it cannot
-    /// deliver is an error, so the job is kept as failed and never dropped.
+    /// Records the message in the log, then makes the first attempt. How it
+    /// went is in the log (`messages`, `message_attempts`), and a failure
+    /// worth retrying is retried by the `relay:retry` task: the Redis queue
+    /// retries nothing. The job fails only when the log cannot be written.
     ///
     /// `data` holds tokens and codes: never log it or put it in an error.
-    async fn perform(&self, message: RelayMessage) -> Result<()> {
-        if message.channel != "email" {
-            return Err(Error::string(&format!(
-                "unsupported channel `{}` for `{}`",
-                message.channel, message.template
-            )));
-        }
-        let to = message.recipient.as_str();
-        match message.template.as_str() {
-            "auth.verify_email" => {
-                AuthMailer::verify_email(&self.ctx, to, &data(&message)?).await?;
-            }
-            "auth.reset_password" => {
-                AuthMailer::reset_password(&self.ctx, to, &data(&message)?).await?;
-            }
-            "auth.invitation" => {
-                AuthMailer::invitation(&self.ctx, to, &data(&message)?).await?;
-            }
-            template => {
-                return Err(Error::string(&format!("unknown template `{template}`")));
-            }
-        }
-        tracing::info!(template = %message.template, "relay message handed to the mailer");
-        Ok(())
+    async fn perform(&self, job: RelayMessage) -> Result<()> {
+        let prefix = CoreSettings::load(&self.ctx)?.subject_prefix();
+        let message = messages::Model::receive(&self.ctx.db, &job).await?;
+        deliver(&self.ctx, &prefix, message.id).await
     }
-}
-
-/// The values a template needs. The parse error is dropped, as it can quote them.
-fn data<T: DeserializeOwned>(message: &RelayMessage) -> Result<T> {
-    serde_json::from_value(message.data.clone())
-        .map_err(|_| Error::string(&format!("incomplete data for `{}`", message.template)))
 }
