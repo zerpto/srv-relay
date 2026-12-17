@@ -145,9 +145,8 @@ impl Model {
             for attempt in open {
                 let mut update = attempt.into_active_model();
                 update.status = ActiveValue::set(FAILED.to_string());
-                update.error_message = ActiveValue::set(Some(
-                    "stopped before the outcome was known".to_string(),
-                ));
+                update.error_message =
+                    ActiveValue::set(Some("stopped before the outcome was known".to_string()));
                 update.finished_at = ActiveValue::set(Some(now.into()));
                 update.update(&txn).await?;
             }
@@ -212,7 +211,8 @@ impl Model {
                 update.last_error_code = ActiveValue::set(Some(err.code.to_string()));
                 if err.retryable() && attempts < MAX_ATTEMPTS {
                     update.status = ActiveValue::set(RETRYING.to_string());
-                    update.next_attempt_at = ActiveValue::set(Some((now + backoff(attempts)).into()));
+                    update.next_attempt_at =
+                        ActiveValue::set(Some((now + backoff(attempts)).into()));
                 } else {
                     update.status = ActiveValue::set(FAILED.to_string());
                     update.payload = ActiveValue::set(None);

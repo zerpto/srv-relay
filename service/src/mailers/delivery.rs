@@ -5,10 +5,7 @@ use loco_rs::prelude::*;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::{
-    auth::AuthMailer,
-    delivery_error::DeliveryError,
-};
+use super::{auth::AuthMailer, delivery_error::DeliveryError};
 use crate::models::messages::{self, Claimed};
 
 /// Tries to send message `id` once, if an attempt is due and no other run

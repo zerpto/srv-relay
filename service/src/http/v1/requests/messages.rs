@@ -34,7 +34,10 @@ impl MessageQuery {
             if !message_status::ALL.contains(&status.as_str()) {
                 return Err(Problem::bad_request(
                     "invalid_status",
-                    format!("`status` must be one of {}.", message_status::ALL.join(", ")),
+                    format!(
+                        "`status` must be one of {}.",
+                        message_status::ALL.join(", ")
+                    ),
                 )
                 .field("status"));
             }

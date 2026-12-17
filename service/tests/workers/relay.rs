@@ -86,7 +86,10 @@ async fn a_message_it_cannot_deliver_fails_without_retrying() {
             message("whatsapp", "auth.phone_code", json!({ "code": "123456" })),
             "unsupported_channel",
         ),
-        (message("email", "auth.unknown", json!({})), "unknown_template"),
+        (
+            message("email", "auth.unknown", json!({})),
+            "unknown_template",
+        ),
         (
             message("email", "auth.verify_email", json!({ "name": "Ada" })),
             "invalid_data",
@@ -168,5 +171,8 @@ async fn only_messages_with_a_tenant_publish_an_event() {
     assert_eq!(payload["data"]["message_id"], job.id.unwrap().to_string());
     assert_eq!(payload["data"]["status"], "sent");
     assert!(payload["data"]["error_code"].is_null());
-    assert!(!payload.to_string().contains("verify-email?token"), "no message content");
+    assert!(
+        !payload.to_string().contains("verify-email?token"),
+        "no message content"
+    );
 }

@@ -111,16 +111,21 @@ async fn an_attempt_whose_run_stopped_is_taken_over() {
     update.locked_until = sea_orm::ActiveValue::set(Some(Utc::now().into()));
     update.update(db).await.unwrap();
 
-    assert!(messages::Model::due(db, Utc::now() + Duration::seconds(1), 100)
-        .await
-        .unwrap()
-        .contains(&id));
+    assert!(
+        messages::Model::due(db, Utc::now() + Duration::seconds(1), 100)
+            .await
+            .unwrap()
+            .contains(&id)
+    );
     let claimed = messages::Model::claim(db, id).await.unwrap().unwrap();
     assert_eq!(claimed.attempt.number, 2);
     let attempts = zerpto_relay::models::message_attempts::Model::for_message(db, id)
         .await
         .unwrap();
-    assert_eq!(attempts[0].status, "failed", "the stopped attempt is closed");
+    assert_eq!(
+        attempts[0].status, "failed",
+        "the stopped attempt is closed"
+    );
 }
 
 #[tokio::test]
@@ -134,9 +139,8 @@ async fn old_messages_are_deleted() {
         .await
         .unwrap();
     assert_eq!(deleted, 0);
-    let deleted =
-        messages::Model::delete_created_before(db, Utc::now() + Duration::seconds(1))
-            .await
-            .unwrap();
+    let deleted = messages::Model::delete_created_before(db, Utc::now() + Duration::seconds(1))
+        .await
+        .unwrap();
     assert_eq!(deleted, 1);
 }

@@ -23,7 +23,10 @@ impl Model {
     /// # Errors
     ///
     /// When the query fails.
-    pub async fn for_message<C: ConnectionTrait>(db: &C, message_id: Uuid) -> ModelResult<Vec<Self>> {
+    pub async fn for_message<C: ConnectionTrait>(
+        db: &C,
+        message_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()
             .filter(Column::MessageId.eq(message_id))
             .order_by_asc(Column::Number)
