@@ -7,14 +7,31 @@
 # This file is the same in every service except the four values under "The service" below. To reuse
 # it, copy it with docker/ and Dockerfile.dockerignore, and change those values.
 #
-# The build context is this repository, wherever it is checked out. From its root:
+# The build context is this repository, wherever it is checked out. Build with make, from its root
+# (`make help` lists the targets):
 #
-#   docker build --secret id=GIT_AUTH_TOKEN -t zerpto/<service> .
+#   make build-dev     fast build (no LTO) for development and testing: zerpto/relay:dev
+#   make build-prod    release build (fat LTO, size): zerpto/relay:<repository version>
 #
-# That is the fast build (no LTO), for development and testing. For a release image, add
-# `--build-arg PRODUCTION=true`: fully optimised (fat LTO, size), slower to compile.
+# Where the shared code comes from is decided by the manifests, not by build flags:
 #
-# Shared code (zerpto-core, zerpto-proto, @zerpto/ui, @zerpto/sdk) comes from GitHub, downloaded by
+#   local development   service/Cargo.toml: zerpto-proto = { path = "../../contract.proto/crate", ... }
+#                       federation/package.json: "@zerpto/ui": "link:../../web.ui"
+#                       The folders come in as the BuildKit named contexts `contract.proto` and
+#                       `web.ui` (--build-context; `make build-dev` passes them).
+#   production          zerpto-proto = { git = ".../contract-proto", tag = "vX.Y.Z", ... } and
+#                       "@zerpto/ui": "git+https://github.com/zerpto/web-ui.git#semver:~0.1.0".
+#                       Downloaded from GitHub with the GIT_AUTH_TOKEN secret; the named contexts are
+#                       not passed and stay unused (`make build-prod`, the release workflow).
+#
+# So the stages `contract.proto` and `web.ui` below are empty stand-ins, and the COPY lines that read
+# them use wildcards (`crat[e]/`) that copy nothing from an empty context. Flipping between the two is
+# editing the two manifests and refreshing the lockfiles (`cargo update --workspace` in service/,
+# `pnpm install` in federation/); the image builds with --locked and --frozen-lockfile, so a
+# lockfile that does not match its manifest fails the build. A path or link manifest built without
+# its context fails (the folder is missing). zerpto-core always comes from git.
+#
+# Shared code that is not local (zerpto-core, and @zerpto/ui and zerpto-proto in production) comes from GitHub, downloaded by
 # the package managers at the versions in service/Cargo.lock and federation/pnpm-lock.yaml. For
 # private repositories, the GIT_AUTH_TOKEN secret is a token that can read them; it is never stored
 # in the image. What is sent to the builder is limited by Dockerfile.dockerignore, beside this file.
@@ -43,6 +60,12 @@ ARG RUNTIME_IMAGE=ghcr.io/zerpto/baseimg-runtime:0.1.1
 # true: the optimised release build; otherwise the fast one (see zerpto-cargo-build in the base).
 ARG PRODUCTION=true
 
+# --- Local folders (local development only) -----------------------------------
+# Empty stand-ins, so the file also builds without --build-context; a named context of the same name
+# replaces each. Production manifests (git) never read them.
+FROM scratch AS contract.proto
+FROM scratch AS web.ui
+
 # --- Backend -------------------------------------------------------------------
 # The binary is statically linked (musl).
 #
@@ -54,6 +77,14 @@ ARG PRODUCTION=true
 #   backend  compiles that recipe, then adds the real sources and compiles this crate.
 FROM ${BUILDER_IMAGE} AS recipe
 ARG SERVICE
+
+# zerpto-proto as a path dependency: service/ is /src/${SERVICE}/service, so ../../contract.proto/crate
+# is /src/contract.proto/crate. Only crate/ and proto/ are copied (the crate's build.rs reads
+# ../proto), so nothing else of contract.proto, such as its target/, is sent to the builder.
+# The bracketed names are wildcards on purpose: a wildcard that matches nothing copies nothing, so
+# these lines also work with the git dependency, where the context is the empty stand-in.
+COPY --from=contract.proto crat[e]/ /src/contract.proto/crate/
+COPY --from=contract.proto prot[o]/ /src/contract.proto/proto/
 
 WORKDIR /src/${SERVICE}/service
 COPY service/Cargo.toml service/Cargo.lock ./
@@ -127,10 +158,21 @@ COPY federation/package.json \
      /app/${SERVICE}/federation/
 
 WORKDIR /app/${SERVICE}/federation
+
+# `link:../../web.ui` from /app/${SERVICE}/federation is /app/web.ui. The link only has to exist for
+# the install, so its manifest comes first and its sources after the install (the dependency layer is
+# kept when they change). Wildcards on purpose: with the git dependency the context is the empty
+# stand-in and nothing is copied. web.ui's own node_modules and the rest are never copied.
+COPY --from=web.ui pac[k]age.json /app/web.ui/
+
+# With the git dependency (production), the GIT_AUTH_TOKEN secret lets the install read the private
+# repository.
 RUN --mount=type=secret,id=GIT_AUTH_TOKEN \
     --mount=type=cache,id=corepack,target=/opt/corepack \
     --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir /pnpm/store
+
+COPY --from=web.ui sr[c]/ /app/web.ui/src/
 
 COPY federation/ ./
 # Rsbuild writes public/mf/, then `next build` writes .next/. NEXT_PRIVATE_STANDALONE is Next's
@@ -184,7 +226,7 @@ COPY docker/healthcheck.mjs /app/healthcheck.mjs
 
 WORKDIR /app/service
 USER node
-# Logs and the Next.js cache: what the container writes at run time. Uploads go to R2.
+# Logs and the Next.js cache: what the container writes at run time.
 VOLUME ["/data"]
 
 # The default ports (documentation only: a port changed at run time is published with -p as usual).

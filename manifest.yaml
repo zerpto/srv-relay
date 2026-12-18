@@ -21,6 +21,7 @@ backend:
   publishes: []
   permissions:
     - { key: files.upload, kind: write, minimum_plan: paid, description: "Keep receipts and documents attached to records." }
+    - { key: messages.read, kind: read, minimum_plan: free, description: "See which emails were sent for the company and why one failed." }
 # No menu entry yet.
 frontend:
   mode: module-federation

@@ -40,6 +40,14 @@ scheduler:
       run: "xendit:callbacks"
       schedule: "0 */5 * * * *"
       tags: ["payments"]
+    relay_retry:
+      run: "relay:retry"
+      schedule: "0 * * * * *"
+      tags: ["messages"]
+    messages_cleanup:
+      run: "relay:messages-cleanup days:<%= get_env(name="RELAY_LOG_RETENTION_DAYS", default="90") %>"
+      schedule: "0 30 3 * * *"
+      tags: ["maintenance"]
 
 # Web server configuration
 server:

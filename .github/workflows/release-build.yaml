@@ -25,6 +25,10 @@ name: Build Docker Image
 # the Dockerfile), so a release compiles only the service. The Dockerfile's other cache mounts (crate
 # downloads, sccache, Corepack, the pnpm store) last for one build only.
 #
+# The release builds from the checked-in manifests and passes no build context: service/Cargo.toml
+# must have zerpto-core and zerpto-proto as git tags and federation/package.json @zerpto/ui as the web-ui git
+# dependency (no path or link), with matching lockfiles, or the build fails.
+#
 # Repository secret needed: REPO_READ_TOKEN, a token that can read the repositories the build
 # downloads (srv-core, contract-proto, web-ui, web-sdk). The workflow's own token cannot.
 

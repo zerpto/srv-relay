@@ -2,7 +2,7 @@ use axum::middleware::from_fn;
 use loco_rs::prelude::*;
 use zerpto_core::http::problem::with_request_id;
 
-use super::controllers::xendit;
+use super::controllers::{messages, xendit};
 
 /// Every `/v1` route group of this service.
 ///
@@ -21,8 +21,15 @@ use super::controllers::xendit;
 /// are mounted by `AppRoutes::with_default_routes()`.
 #[must_use]
 pub fn routes() -> Vec<Routes> {
-    vec![Routes::new()
-        .prefix("/v1/relay")
-        .add("/xendit", post(xendit::receive))
-        .layer(from_fn(with_request_id))]
+    vec![
+        Routes::new()
+            .prefix("/v1/relay")
+            .add("/xendit", post(xendit::receive))
+            .layer(from_fn(with_request_id)),
+        Routes::new()
+            .prefix("/v1/relay/messages")
+            .add("/", get(messages::list))
+            .add("/{id}", get(messages::show))
+            .layer(from_fn(with_request_id)),
+    ]
 }

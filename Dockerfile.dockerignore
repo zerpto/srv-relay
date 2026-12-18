@@ -1,14 +1,17 @@
 # Used by `docker build .` from the repository root (BuildKit picks the file named after the
 # Dockerfile). Paths are relative to that root.
 #
-# An allow list: everything is left out, then what the build needs is added back. srv.core,
-# contract.proto and web.ui are downloaded by the package managers, so they are not listed.
+# An allow list: everything is left out, then what the build needs is added back. srv.core is
+# downloaded by the package manager, so it is not listed. contract.proto and web.ui are not in this
+# context either: for local development they come in as the named build contexts `contract.proto`
+# and `web.ui` (see the Dockerfile header).
 **
 
 # The extension manifest, compiled into the backend
 !manifest.yaml
 
-# Backend (add build.rs once the service serves its own gRPC contract)
+# Backend (there is no build.rs: the gRPC contract of this service is in contract.proto; the line is
+# for protos of its own)
 !service/Cargo.toml
 !service/Cargo.lock
 !service/build.rs

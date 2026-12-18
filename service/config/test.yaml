@@ -73,8 +73,9 @@ database:
 auth:
   # JWT authentication
   jwt:
-    # Secret key for token generation and verification
-    secret: <%= get_env(name="JWT_SECRET", default="dev-only-shared-secret-change-me") %>
+    # Secret key for token generation and verification. It is base64; the default
+    # is `dev-only-shared-secret-change-me` encoded.
+    secret: <%= get_env(name="JWT_SECRET", default="ZGV2LW9ubHktc2hhcmVkLXNlY3JldC1jaGFuZ2UtbWU=") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 
@@ -87,9 +88,9 @@ settings:
     enabled: false
     binding: <%= get_env(name="GRPC_BINDING", default="0.0.0.0") %>
     port: <%= get_env(name="GRPC_PORT", default="5003") %>
-  # Lazy channel: nothing connects in tests.
+  # Local stand-in for the IAM service (tests/requests/support/authorization.rs).
   iam:
-    url: http://localhost:5001
+    url: http://127.0.0.1:18866
   # Event streaming over NATS JetStream.
   events:
     enabled: false

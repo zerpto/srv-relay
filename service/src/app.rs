@@ -24,8 +24,11 @@ use crate::{
     events::subscriptions::subscriptions,
     http,
     initializers::grpc::GrpcServer,
-    models::_entities::{payment_pages, refunds, xendit_callbacks},
-    tasks::xendit_callbacks::XenditCallbacks,
+    models::_entities::{message_attempts, messages, payment_pages, refunds, xendit_callbacks},
+    tasks::{
+        messages_cleanup::MessagesCleanup, relay_retry::RelayRetry,
+        xendit_callbacks::XenditCallbacks,
+    },
     workers::{relay::RelayWorker, xendit_callback::XenditCallbackWorker},
 };
 
@@ -83,12 +86,16 @@ impl Hooks for App {
 
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {
+        tasks.register(RelayRetry);
+        tasks.register(MessagesCleanup);
         // tasks-inject (do not remove)
         tasks.register(OutboxCleanup);
         tasks.register(XenditCallbacks);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, outbox::Entity).await?;
+        truncate_table(&ctx.db, message_attempts::Entity).await?;
+        truncate_table(&ctx.db, messages::Entity).await?;
         truncate_table(&ctx.db, payment_pages::Entity).await?;
         truncate_table(&ctx.db, refunds::Entity).await?;
         truncate_table(&ctx.db, xendit_callbacks::Entity).await?;
