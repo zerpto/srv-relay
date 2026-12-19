@@ -68,10 +68,10 @@ The port is `port` in [`extension.json`](extension.json). Override it with the `
 variable (`PORT=3114 pnpm dev`), not in `.env`. The rest is in [`.env.example`](.env.example),
 read when the server starts (no rebuild needed):
 
-| Variable        | Default                   | What                                                           |
-| --------------- | ------------------------- | -------------------------------------------------------------- |
+| Variable        | Default                   | What                                                                              |
+| --------------- | ------------------------- | --------------------------------------------------------------------------------- |
 | `EXTENSION_URL` | `http://localhost:<port>` | Public address of this app. The backend reads it too, for the manifest's `remote` |
-| `WEB_APP_URL`   | `http://localhost:3000`   | The one origin allowed (CORS) to load the remote               |
+| `WEB_APP_URL`   | `http://localhost:3000`   | The one origin allowed (CORS) to load the remote                                  |
 
 ## How the web app finds it
 
