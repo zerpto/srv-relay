@@ -1,10 +1,13 @@
 name: CI
 on:
-  # push:
-  #   branches:
-  #     - master
-  #     - main
+  # A run on main saves the Rust cache that every pull request into main restores (a pull request's
+  # own cache is visible to that pull request only).
+  push:
+    branches:
+      - main
   pull_request:
+  # Run it by hand on main to fill the cache without waiting for a merge.
+  workflow_dispatch:
 
 # A new commit on a PR cancels the run still going for the previous one. Pushes to main are never cancelled.
 concurrency:
@@ -123,6 +126,11 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: service
+          # Saved even when the check fails, so the dependencies are not compiled again.
+          cache-on-failure: true
+          # Only main writes the cache (pull requests read it), which keeps the repository's
+          # 10 GB of cache storage from being filled and evicted by one cache per pull request.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run cargo clippy
         run: cargo clippy --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
 
@@ -172,6 +180,11 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: service
+          # Saved even when the check fails, so the dependencies are not compiled again.
+          cache-on-failure: true
+          # Only main writes the cache (pull requests read it), which keeps the repository's
+          # 10 GB of cache storage from being filled and evicted by one cache per pull request.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run cargo test
         run: cargo test --all-features --all
         env:
