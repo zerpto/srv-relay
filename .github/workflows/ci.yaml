@@ -1,10 +1,13 @@
 name: CI
 on:
-  # push:
-  #   branches:
-  #     - master
-  #     - main
+  # A run on main saves the Rust cache that every pull request into main restores (a pull request's
+  # own cache is visible to that pull request only).
+  push:
+    branches:
+      - main
   pull_request:
+  # Run it by hand on main to fill the cache without waiting for a merge.
+  workflow_dispatch:
 
 # A new commit on a PR cancels the run still going for the previous one. Pushes to main are never cancelled.
 concurrency:
@@ -85,6 +88,50 @@ jobs:
           sys.exit(1 if failed else 0)
           PY
 
+  # The federated frontend (federation/): formatting and types. Its own install, because it is its
+  # own pnpm root. Needs Check Dependencies first: a local path in package.json cannot install here.
+  federation:
+    name: Check Federation
+    needs: dependencies
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: federation
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      # The pnpm version is the packageManager field of federation/package.json.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: federation/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: federation/pnpm-lock.yaml
+      # @zerpto/ui is a git dependency; in a private repository it needs a token that can read it.
+      - name: Let git read private repositories
+        env:
+          REPO_READ_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
+        run: |
+          if [ -n "$REPO_READ_TOKEN" ]; then
+            git config --global url."https://x-access-token:${REPO_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          fi
+      - name: Install the packages
+        run: pnpm install --frozen-lockfile
+      - name: Check formatting
+        run: pnpm format:check
+      # next-env.d.ts and .next/types are generated, never committed; tsc needs them.
+      - name: Generate the Next.js types
+        run: pnpm exec next typegen
+      - name: Check types
+        run: pnpm typecheck
+
   rustfmt:
     name: Check Style
     runs-on: ubuntu-latest
@@ -123,6 +170,11 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: service
+          # Saved even when the check fails, so the dependencies are not compiled again.
+          cache-on-failure: true
+          # Only main writes the cache (pull requests read it), which keeps the repository's
+          # 10 GB of cache storage from being filled and evicted by one cache per pull request.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run cargo clippy
         run: cargo clippy --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
 
@@ -172,6 +224,11 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: service
+          # Saved even when the check fails, so the dependencies are not compiled again.
+          cache-on-failure: true
+          # Only main writes the cache (pull requests read it), which keeps the repository's
+          # 10 GB of cache storage from being filled and evicted by one cache per pull request.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run cargo test
         run: cargo test --all-features --all
         env:

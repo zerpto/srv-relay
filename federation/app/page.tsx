@@ -6,9 +6,7 @@ export const dynamic = "force-dynamic";
 /** Lists what this app serves. The extension's page itself only runs inside the web app. */
 export default function Home() {
   const { remote } = urls();
-  const links = [
-    { label: "Module Federation manifest", href: remote },
-  ];
+  const links = [{ label: "Module Federation manifest", href: remote }];
   return (
     <main>
       <h1>Relay extension</h1>
